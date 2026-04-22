@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spelling Bee Pro: Teacher's Panel</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root { 
+            --primary: #46178f; 
+            --accent: #eb1041; 
+            --bg-img: url('https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=2000'); 
+            --font-fam: 'Segoe UI', sans-serif; 
+        }
+        body { font-family: var(--font-fam); margin: 0; background: #1a1a1a; color: white; overflow: hidden; }
+        .admin-layout { display: grid; grid-template-columns: 380px 1fr; height: 100vh; }
+
+        /* 1. TEACHER'S CONTROL PANEL (SIDEBAR) */
+        .sidebar { background: var(--primary); padding: 25px; box-shadow: 5px 0 15px rgba(0,0,0,0.3); overflow-y: auto; z-index: 10; border-right: 1px solid rgba(255,255,255,0.1); }
+        .sidebar h2 { font-size: 1.6rem; margin-bottom: 25px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+        .section-label { font-weight: bold; margin: 15px 0 8px; color: rgba(255,255,255,0.8); font-size: 0.85rem; text-transform: uppercase; }
+        
+        /* Class Selection (701-903) */
+        .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .btn { border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; font-family: inherit; }
+        .btn-class { background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.2); }
+        .btn-class.active { background: #00e5ff; color: #111; box-shadow: 0 0 15px #00e5ff; border-color: transparent; }
+        
+        /* Mode Toggles */
+        .btn-mode { background: rgba(255,255,255,0.15); color: white; width: 100%; margin-bottom: 8px; text-align: left; display: flex; align-items: center; gap: 10px; }
+        .btn-mode.active { background: #28a745; border: 1px solid white; }
+
+        /* Word Manager, Pointing, & Timer */
+        .config-box { background: rgba(0,0,0,0.25); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.1); }
+        textarea, select, input { width: 100%; padding: 10px; border-radius: 6px; border: none; margin-top: 5px; box-sizing: border-box; font-family: inherit; font-size: 1rem; }
+
+        /* 2. THE LIVE HOST STAGE */
+        .stage { position: relative; background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), var(--bg-img); background-size: cover !important; background-position: center; display: flex; flex-direction: column; align-items: center; padding: 40px; overflow-y: auto; }
+        
+        /* Pro Settings Icon (Rotating SVG) */
+        .settings-btn { position: absolute; top: 25px; right: 25px; width: 35px; height: 35px; fill: white; cursor: pointer; opacity: 0.7; transition: 0.4s ease; z-index: 100; }
+        .settings-btn:hover { transform: rotate(90deg); opacity: 1; }
+        
+        .timer-circle { width: 120px; height: 120px; border: 6px solid white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3.5rem; font-weight: bold; background: rgba(0,0,0,0.4); margin-bottom: 20px; }
+        
+        /* Interactive Lobby & Rankings */
+        .data-container { width: 95%; max-width: 800px; background: white; color: #333; border-radius: 25px; padding: 30px; text-align: center; box-shadow: 0 15px 50px rgba(0,0,0,0.5); }
+        .player-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 25px; }
+        .player-tag { background: var(--primary); color: white; padding: 10px 20px; border-radius: 30px; font-weight: bold; font-size: 1.1rem; animation: pop 0.3s ease-out; }
+        @keyframes pop { 0% { transform: scale(0.5); } 100% { transform: scale(1); } }
+
+        /* 3. STUDENT INTERFACE */
+        #student-view { display: none; height: 100vh; background: var(--primary); padding: 20px; text-align: center; font-family: var(--font-fam); }
+        .student-card { background: white; color: #333; padding: 35px; border-radius: 25px; margin-top: 10%; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .feedback-correct { background: #28a745 !important; color: white !important; }
+        .feedback-wrong { background: #eb1041 !important; color: white !important; }
+
+        /* 4. CUSTOMIZATION (SETTINGS MODAL) */
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; color: #333; padding: 35px; border-radius: 25px; z-index: 200; width: 400px; box-shadow: 0 0 100px rgba(0,0,0,0.6); }
+        .overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:150; backdrop-filter: blur(5px); }
+        .drop-zone { border: 2px dashed #ccc; padding: 25px; border-radius: 12px; text-align: center; color: #777; cursor: pointer; margin: 10px 0; transition: 0.3s; }
+        .drop-zone.hover { border-color: var(--primary); background: #f0f7ff; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<div class="admin-layout" id="host-ui">
+    <aside class="sidebar">
+        <h2>🕹️ Teacher's Panel</h2>
+        
+        <div class="section-label">1. Select Class</div>
+        <div class="btn-grid" id="classGrid">
+            <button class="btn btn-class" onclick="selectClass('701', this)">701</button>
+            <button class="btn btn-class" onclick="selectClass('702', this)">702</button>
+            <button class="btn btn-class" onclick="selectClass('703', this)">703</button>
+            <button class="btn btn-class" onclick="selectClass('801', this)">801</button>
+            <button class="btn btn-class" onclick="selectClass('802', this)">802</button>
+            <button class="btn btn-class" onclick="selectClass('803', this)">803</button>
+            <button class="btn btn-class" onclick="selectClass('901', this)">901</button>
+            <button class="btn btn-class" onclick="selectClass('902', this)">902</button>
+            <button class="btn btn-class" onclick="selectClass('903', this)">903</button>
+        </div>
+
+        <div class="section-label">2. Mode Settings</div>
+        <button class="btn btn-mode active" id="mIndiv" onclick="setMode('indiv', this)">👤 Individual Mode</button>
+        <button class="btn btn-mode" id="mGroup" onclick="setMode('group', this)">👥 Group Mode (1-7)</button>
+
+        <div class="config-box">
+            <div class="section-label" style="color:white; margin:0 0 5px;">3. Word Manager</div>
+            <textarea id="wordInput" rows="2" placeholder="Enter words, separated by commas..." oninput="updateWordMenu()"></textarea>
+            <select id="activeWordSelect"><option>Select round word...</option></select>
+        </div>
+
+        <div class="config-box">
+            <div class="section-label" style="color:white; margin:0 0 5px;">4. Pointing & Timer</div>
+            <div style="display:flex; gap:10px;">
+                <div><small>Points</small><input type="number" id="pointCfg" value="100"></div>
+                <div><small>Seconds</small><input type="number" id="timeCfg" value="30"></div>
+            </div>
+        </div>
+
+        <button class="btn" style="background:var(--accent); color:white; width:100%; font-size:1.2rem; margin-top:10px;" onclick="startRound()">🔥 START ROUND</button>
+        <button class="btn" style="background:#444; color:white; width:100%; margin-top:10px;" onclick="exportCSV()">💾 END & DOWNLOAD</button>
+    </aside>
+
+    <main class="stage" id="mainStage">
+        <svg class="settings-btn" viewBox="0 0 24 24" onclick="openSettings()"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.07-.47 0-.59.22L3.09 6.95c-.12.21-.07.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.07.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        
+        <h1 id="hostTitle">Select a Class to Begin</h1>
+        <div class="timer-circle" id="liveTimer">30</div>
+        
+        <div id="lobbySection" class="data-container">
+            <h3>Scan QR to Join</h3>
+            <div id="qrcode" style="display:inline-block; margin-bottom:15px;"></div>
+            <div class="player-list" id="playerLobby"></div>
+        </div>
+
+        <div id="rankingSection" class="data-container" style="display:none;">
+            <h3>🏆 Live Leaderboard</h3>
+            <table><thead><tr><th>Rank</th><th>Name/Group</th><th>Time</th><th>Score</th></tr></thead><tbody id="rankingBody"></tbody></table>
+        </div>
+    </main>
+</div>
+
+<div id="student-view">
+    <div class="student-card" id="stuContent">
+        <div id="stuLogin">
+            <h2 id="stuTitleText">Join Game</h2>
+            <div id="stuInputArea"></div>
+            <button class="btn" style="background:var(--primary); color:white; width:100%; margin-top:15px;" onclick="stuJoinLobby()">JOIN LOBBY</button>
+        </div>
+        <div id="stuWaiting" style="display:none;">
+            <h2>You're In!</h2>
+            <p>Wait for the teacher to start the round...</p>
+        </div>
+        <div id="stuPlay" style="display:none;">
+            <h3>Round Active!</h3>
+            <input type="text" id="stuAnswerInput" placeholder="Type word here...">
+            <button class="btn" style="background:var(--accent); color:white; width:100%; margin-top:15px;" onclick="stuSubmitAnswer()">SUBMIT</button>
+        </div>
+        <div id="stuFeedback" style="display:none;"></div>
+    </div>
+</div>
+
+<div class="overlay" onclick="closeSettings()"></div>
+<div class="modal" id="settingsModal">
+    <h3>🎨 Dashboard Customization</h3>
+    <label>1. Background (Drop Image or Paste URL)</label>
+    <div id="dropZone" class="drop-zone">Drag & Drop Image File</div>
+    <input type="text" id="bgInput" placeholder="Paste image link here">
+    
+    <label style="display:block; margin-top:15px;">2. Theme Color</label>
+    <input type="color" id="themeColorInput" value="#46178f" style="height:45px;">
+    
+    <label style="display:block; margin-top:15px;">3. Font Style</label>
+    <select id="fontSelect">
+        <option value="'Segoe UI', sans-serif">Modern (Default)</option>
+        <option value="'Georgia', serif">Elegant (Georgia)</option>
+        <option value="'Courier New', monospace">Typewriter (Courier)</option>
+        <option value="'Comic Sans MS', cursive">Playful (Comic Sans)</option>
+    </select>
+
+    <label style="display:block; margin-top:15px;">4. Results Integration</label>
+    <input type="text" id="driveLinkInput" placeholder="Paste Google Drive Folder Link">
+
+    <button class="btn" style="background:var(--primary); color:white; width:100%; margin-top:25px;" onclick="saveUISettings()">SAVE ALL CHANGES</button>
+</div>
+
+<script>
+    let appState = { 
+        class: '', mode: 'indiv', players: [], subs: [], 
+        word: '', startTime: 0, active: false, resultsDrive: '' 
+    };
+
+    // Detect Role from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    if(urlParams.get('role') === 'student') {
+        document.getElementById('host-ui').style.display = 'none';
+        document.getElementById('student-view').style.display = 'block';
+        const mode = urlParams.get('mode');
+        const inputArea = document.getElementById('stuInputArea');
+        if(mode === 'group') {
+            inputArea.innerHTML = `<select id="stuNameField"><option value="">Pick Group #</option>${[1,2,3,4,5,6,7].map(n=>`<option value="Group ${n}">Group ${n}</option>`).join('')}</select>`;
+        } else {
+            inputArea.innerHTML = `<input type="text" id="stuNameField" placeholder="Your Full Name">`;
+        }
+    }
+
+    // TEACHER LOGIC
+    function selectClass(c, el) {
+        appState.class = c;
+        document.getElementById('hostTitle').innerText = "Class " + c;
+        document.querySelectorAll('.btn-class').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+        refreshQR();
+    }
+
+    function setMode(m, el) {
+        appState.mode = m;
+        document.getElementById('mIndiv').classList.toggle('active', m === 'indiv');
+        document.getElementById('mGroup').classList.toggle('active', m === 'group');
+        refreshQR();
+    }
+
+    function refreshQR() {
+        if(!appState.class) return;
+        const qrContainer = document.getElementById('qrcode');
+        qrContainer.innerHTML = "";
+        const joinLink = `${window.location.href.split('?')[0]}?role=student&mode=${appState.mode}&class=${appState.class}`;
+        new QRCode(qrContainer, { text: joinLink, width: 160, height: 160 });
+    }
+
+    function updateWordMenu() {
+        const words = document.getElementById('wordInput').value.split(',').map(w => w.trim()).filter(w => w);
+        const sel = document.getElementById('activeWordSelect');
+        sel.innerHTML = '<option>Select round word...</option>';
+        words.forEach(w => sel.innerHTML += `<option value="${w}">${w}</option>`);
+    }
+
+    function startRound() {
+        appState.word = document.getElementById('activeWordSelect').value;
+        if(appState.word.includes('Select')) return alert("Please select a word first!");
+        
+        appState.subs = [];
+        appState.startTime = Date.now();
+        appState.active = true;
+        
+        document.getElementById('lobbySection').style.display = 'none';
+        document.getElementById('rankingSection').style.display = 'none';
+        
+        let timeLeft = parseInt(document.getElementById('timeCfg').value);
+        document.getElementById('liveTimer').innerText = timeLeft;
+        
+        const countdown = setInterval(() => {
+            timeLeft--;
+            document.getElementById('liveTimer').innerText = timeLeft;
+            if(timeLeft <= 0) {
+                clearInterval(countdown);
+                autoReveal();
+            }
+        }, 1000);
+
+        // Simulation for local testing: Switch student views
+        if(document.getElementById('stuWaiting')) {
+            document.getElementById('stuWaiting').style.display = 'none';
+            document.getElementById('stuPlay').style.display = 'block';
+        }
+    }
+
+    function autoReveal() {
+        appState.active = false;
+        const pts = parseInt(document.getElementById('pointCfg').value);
+        const target = appState.word.toLowerCase();
+        
+        // Process Submissions
+        appState.subs.forEach(s => {
+            s.isCorrect = s.ans.toLowerCase() === target;
+            s.score = s.isCorrect ? pts : 0;
+        });
+
+        // Update Host View Rankings
+        document.getElementById('rankingSection').style.display = 'block';
+        const tbody = document.getElementById('rankingBody');
+        tbody.innerHTML = "";
+        appState.subs.sort((a,b) => b.score - a.score || a.time - b.time);
+        appState.subs.forEach((s, i) => {
+            tbody.innerHTML += `<tr><td>${i+1}</td><td>${s.name}</td><td>${s.time}s</td><td>${s.score}</td></tr>`;
+        });
+
+        // Trigger Student Feedback (Simulation)
+        const stuCard = document.getElementById('stuContent');
+        const stuFeedback = document.getElementById('stuFeedback');
+        const myName = document.getElementById('stuNameField')?.value;
+        const mySub = appState.subs.find(s => s.name === myName);
+        
+        if(stuFeedback && mySub) {
+            document.getElementById('stuPlay').style.display = 'none';
+            document.getElementById('stuWaiting').style.display = 'none';
+            stuFeedback.style.display = 'block';
+            stuCard.className = `student-card ${mySub.isCorrect ? 'feedback-correct' : 'feedback-wrong'}`;
+            stuFeedback.innerHTML = `<h2>${mySub.isCorrect ? 'EXCELLENT!' : 'INCORRECT'}</h2><p>Correct Spelling: <b>${appState.word}</b></p>`;
+        }
+    }
+
+    // STUDENT ACTIONS
+    function stuJoinLobby() {
+        const name = document.getElementById('stuNameField').value;
+        if(!name) return alert("Required!");
+        document.getElementById('stuLogin').style.display = 'none';
+        document.getElementById('stuWaiting').style.display = 'block';
+        
+        // Add to lobby (Simulated broadcast)
+        const lobby = document.getElementById('playerLobby');
+        if(lobby) lobby.innerHTML += `<div class="player-tag">${name}</div>`;
+    }
+
+    function stuSubmitAnswer() {
+        const ans = document.getElementById('stuAnswerInput').value;
+        const name = document.getElementById('stuNameField').value;
+        const time = ((Date.now() - appState.startTime) / 1000).toFixed(2);
+        appState.subs.push({ name, ans, time });
+        document.getElementById('stuPlay').style.display = 'none';
+        document.getElementById('stuWaiting').style.display = 'block';
+        document.getElementById('stuWaiting').innerHTML = "<h2>Answer Received!</h2><p>Wait for results...</p>";
+    }
+
+    // SETTINGS & UI
+    function openSettings() { document.getElementById('settingsModal').style.display = 'block'; document.querySelector('.overlay').style.display = 'block'; }
+    function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; document.querySelector('.overlay').style.display = 'none'; }
+    
+    function saveUISettings() {
+        const bg = document.getElementById('bgInput').value;
+        const col = document.getElementById('themeColorInput').value;
+        const font = document.getElementById('fontSelect').value;
+        appState.resultsDrive = document.getElementById('driveLinkInput').value;
+
+        if(bg) document.documentElement.style.setProperty('--bg-img', `url('${bg}')`);
+        document.documentElement.style.setProperty('--primary', col);
+        document.documentElement.style.setProperty('--font-fam', font);
+        closeSettings();
+    }
+
+    // Drag and Drop Logic
+    const dz = document.getElementById('dropZone');
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('hover'); };
+    dz.ondragleave = () => dz.classList.remove('hover');
+    dz.ondrop = (e) => {
+        e.preventDefault();
+        dz.classList.remove('hover');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                document.documentElement.style.setProperty('--bg-img', `url('${ev.target.result}')`);
+                dz.innerText = "File Loaded!";
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    function exportCSV() {
+        if(appState.resultsDrive) window.open(appState.resultsDrive, '_blank');
+        let csv = "Rank,Name/Group,Time(s),Score\n";
+        appState.subs.forEach((s, i) => {
+            csv += `${i+1},${s.name},${s.time},${s.score}\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Class_${appState.class}_Results.csv`;
+        a.click();
+    }
+</script>
+</body>
+</html>
